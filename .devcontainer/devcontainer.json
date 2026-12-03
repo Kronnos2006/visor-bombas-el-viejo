@@ -12,6 +12,6 @@
       "visibility": "private"
     }
   },
-  "postAttachCommand": "cd visor-bombas && VOCATUS_DEMO=1 npm start"
+  "postAttachCommand": "cd visor-bombas && npm start"
 }
 

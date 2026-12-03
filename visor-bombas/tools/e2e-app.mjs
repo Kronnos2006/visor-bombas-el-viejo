@@ -35,7 +35,7 @@ async function geometry(page,label){
 }
 async function main(){
  await mkdir(out,{recursive:true});const p=await port(),base='http://127.0.0.1:'+p;
- const env={...process.env,PORT:String(p),VOCATUS_DEMO:'1',VERCEL:'1',GEMINI_API_KEY:'',OPENAI_API_KEY:''};delete env.OBSIDIAN_VAULT;
+ const env={...process.env,PORT:String(p),VERCEL:'1',GEMINI_API_KEY:'',OPENAI_API_KEY:''};delete env.OBSIDIAN_VAULT;
  const server=spawn(process.execPath,['visor-bombas/server.mjs'],{cwd:root,env,windowsHide:true,stdio:'ignore'});let browser;
  const checks=[],errors=[],blockedWrites=[];
  try{

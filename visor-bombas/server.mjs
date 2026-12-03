@@ -97,7 +97,7 @@ export async function readPump(tag) {
   try { note = parseNote(await readFile(path.join(VAULT, source), 'utf8')); }
   catch (e) {
    if (e.code !== 'ENOENT') throw e;
-   if (DEMO) {const integrated=readIntegratedPump(tag);if(integrated)return {...integrated,demo:true,reports:await maintenance.list(tag)};throw Error('No hay ficha para este TAG.');}
+   if (ON_VERCEL && base) return {...readIntegratedPump(tag), reports:await maintenance.list(tag)};
    const missing = new Error(`Falta la ficha ${source} en la bóveda ${path.basename(VAULT)}.`);
    missing.code = 'PUMP_NOT_AVAILABLE'; throw missing;
   }
@@ -133,8 +133,6 @@ export function readIntegratedPump(tag) {
   tag,
   data,
   history:data.history.map(item=>`${item.fecha} · ${item.tipo}: ${item.detalle} (${item.responsable})`).join('\n'),
-  failures:'Posibles fallas DEMO: fuga de sello, incompatibilidad de elastómero, desalineación, cavitación y temperatura anormal de rodamientos. Todas requieren verificación en campo.',
-  observations:'Posición aportada por el usuario y el PDF. Serie de placa sin asociar. Historial y o-rings de ejemplo separados de los datos documentales.',
   reports:[],files:[],
   source:data.source
  };
@@ -203,7 +201,11 @@ export async function handler(req,res) {
   }
   if(req.method==='GET' && url.pathname==='/api/bootstrap') {
    const pumps=[],errors=[];
-   for(const name of (await readdir(NOTES)).filter(n=>/^P-\d{4}[A-Z]?\.md$/.test(n)).sort()) {
+   const noteNames = await readdir(NOTES).catch(error => {
+    if (ON_VERCEL && error.code === 'ENOENT') return [];
+    throw error;
+   });
+   for(const name of noteNames.filter(n=>/^P-\d{4}[A-Z]?\.md$/.test(n)).sort()) {
     try { const p=await readPump(name.slice(0,-3)); pumps.push({tag:p.tag,...p.data}); } catch(e) {errors.push({file:name,error:e.message});}
    }
    const sectorPumps = [];
@@ -328,7 +330,7 @@ export async function handler(req,res) {
     throw new Error('Acción desconocida.');
    }
    if(url.pathname==='/api/temperature-range') {
-    if(!configuration.writable||DEMO)return send(res,403,{code:'NOT_WRITABLE',error:'Este alojamiento no guarda rangos en Obsidian. La versión DEMO solo puede guardarlos en este navegador.'});
+    if(!configuration.writable||DEMO)return send(res,403,{code:'NOT_WRITABLE',error:'Este alojamiento no guarda rangos en Obsidian.'});
     const tag=String(body.tag||'');
     if(!tagPattern.test(tag)||!tag.startsWith('B'))throw new Error('TAG inválido.');
     return send(res,200,await equipment.temperature(tag,body));

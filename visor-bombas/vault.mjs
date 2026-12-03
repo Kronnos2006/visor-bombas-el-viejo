@@ -3,11 +3,10 @@ import { existsSync } from 'node:fs';
 
 export function vaultConfiguration(root, env = process.env) {
  const cloud = env.CODESPACES === 'true' || env.VOCATUS_CLOUD_DEV === '1' || !!env.VERCEL;
- const demo = cloud || env.VOCATUS_DEMO === '1';
  const localVault = path.resolve(root, '../Vacatos');
  return {
-  cloud, demo,
-  vault: demo ? path.join(root, 'demo-vault') : path.resolve(env.OBSIDIAN_VAULT || (existsSync(path.join(localVault, '00-Proyecto')) ? localVault : path.join(root, '..'))),
+  cloud, demo: false,
+  vault: path.resolve(env.OBSIDIAN_VAULT || (existsSync(path.join(localVault, '00-Proyecto')) ? localVault : path.join(root, '..'))),
   writable: !env.VERCEL
  };
 }
