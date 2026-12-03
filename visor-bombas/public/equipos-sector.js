@@ -761,9 +761,6 @@ export const photoPumps = [
 export const sectorCorners=[{name:'A · trasero / derecho',x:12,z:-9},{name:'B · frontal / derecho',x:12,z:2.35},{name:'C · frontal / izquierdo',x:-12,z:2.35},{name:'D · trasero / izquierdo',x:-12,z:-9}];
 for (const p of photoPumps) {
  p.areaId='tanques';p.zona='Sector de tanques';
- if(p.inactive) continue;
- p.orings=[{posicion:'Carcasa / tapa',medida:'Ejemplo DEMO · sin medida real',material:'Por confirmar',cantidad:1,codigo:'DEMO · sin código de repuesto'}];
- p.history=[{fecha:'2026-10-08',tipo:'Inspección de ejemplo · DEMO',detalle:'Registro ficticio para mostrar la consulta de fugas, vibración y estado del sellado. No representa una intervención real.',responsable:'Técnico de demostración'}];
 }
 export function componentRows(p,index){
  const spec=label=>p.specs.find(([key])=>key===label)?.[1]||'Por confirmar';
@@ -775,7 +772,7 @@ export function componentRows(p,index){
  const sealCaras=documented(p.seal.caras),sealElast=documented(p.seal.elastomero),sealCod=documented(p.seal.codigo);
  return [
  [['Familia',p.marca+' '+p.modelo],['Tamaño',p.size],['Material','Por confirmar']],
- [['Junta de carcasa','Tipo, medida y material por confirmar'],['O-rings','Ver ejemplos DEMO, sin referencia de compra']],
+ [['Junta de carcasa','Tipo, medida y material por confirmar'],['O-rings','Por confirmar']],
  [['Impulsor registrado',spec('Impulsor')],['Máximo registrado',spec('Impulsor máximo')],['Geometría interna','Referencia ilustrativa; falta corte del fabricante']],
  [['Tapa de carcasa',p.size],['Material y cotas','Por confirmar']],
  [['Cámara de sello','Cotas por confirmar'],['Sellado registrado',sealTipo]],

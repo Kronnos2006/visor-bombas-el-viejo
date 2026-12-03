@@ -5,10 +5,10 @@ import {vaultConfiguration} from './vault.mjs';
 import {validDate} from './maintenance.mjs';
 import {reportMeasurements,measurementInput} from './public/measurements.js';
 
-test('nube fuerza DEMO incluso con bóveda real o DEMO=0',()=>{
+test('la nube conserva la bóveda configurada y Vercel es de solo lectura',()=>{
  for(const flag of [{VOCATUS_CLOUD_DEV:'1'},{CODESPACES:'true'},{VERCEL:'1'}]){
   const config=vaultConfiguration('/app/visor-bombas',{...flag,VOCATUS_DEMO:'0',OBSIDIAN_VAULT:'/datos/reales'});
-  assert.equal(config.demo,true);assert.equal(config.vault,path.join('/app/visor-bombas','demo-vault'));
+  assert.equal(config.demo,false);assert.equal(config.vault,path.resolve('/datos/reales'));
  }
  assert.equal(vaultConfiguration('/app/visor-bombas',{VERCEL:'1'}).writable,false);
  assert.equal(vaultConfiguration('/app/visor-bombas',{OBSIDIAN_VAULT:'/datos/reales'}).vault,path.resolve('/datos/reales'));

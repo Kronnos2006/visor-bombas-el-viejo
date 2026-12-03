@@ -24,12 +24,12 @@ Verificación explícita por identidad, placa y repuestos; validación de fechas
 
 Tema compartido entre vista simple y completa; búsqueda por TAG, marca, modelo y serie; acciones de expediente; apartados plegables y ficha móvil con el 3D visible. Avance separa documentación y verificación en campo. El visor incorpora controles de cámara, progreso de descarga y recuperación del 3D.
 
-`npm test` ejecuta la suite de regresión desde la raíz del repositorio. La revisión visual automatizada está en `visor-bombas/tools/e2e-interfaz.mjs` desde la raíz; usa un servidor DEMO separado y requiere Playwright. Consultar [la documentación vigente](00-Proyecto/Documentacion-visor/15-Interfaz-y-validacion-2026-10-26.md) para opciones, almacenamiento y pendientes de campo. Las notas antiguas de Obsidian son evidencia histórica.
+`npm test` ejecuta la suite de regresión desde la raíz del repositorio. La revisión visual automatizada está en `visor-bombas/tools/e2e-interfaz.mjs` desde la raíz; usa un servidor de solo lectura y requiere Playwright. Consultar [la documentación vigente](00-Proyecto/Documentacion-visor/15-Interfaz-y-validacion-2026-10-26.md) para opciones, almacenamiento y pendientes de campo. Las notas antiguas de Obsidian son evidencia histórica.
 
 
 ## Abrir en GitHub Codespaces
 
-En GitHub, seleccionar **Code → Codespaces → Create codespace on main**. La configuración de `.devcontainer` inicia `visor-bombas` con datos de demostración, publica el puerto 8766 como vista privada y evita depender de la bóveda instalada en una PC.
+En GitHub, seleccionar **Code → Codespaces → Create codespace on main**. La configuración de `.devcontainer` inicia `visor-bombas` con las fichas del repositorio, publica el puerto 8766 como vista privada y evita depender de la bóveda instalada en una PC.
 
 Codespaces es un entorno de desarrollo. La versión operativa se publica en [Vercel](https://visor-bombas-el-viejo.vercel.app/). Las claves se administran fuera del repositorio.
 
@@ -55,7 +55,7 @@ El visor local lee las fichas Bxx y guarda sus informes y PDF en la misma bóved
 
 Los informes se guardan en `00-Proyecto/Mantenimiento`; sus PDF quedan en `Adjuntos`. El historial muestra solo las mediciones registradas: un campo vacío no genera una lectura de ejemplo. Los reportes antiguos del navegador se pueden importar desde Historial cuando se abre el visor local. El responsable de una importación sin autor se identifica como no registrado.
 
-En Vercel se mantienen los reportes en el navegador y se bloquea la escritura del sistema de archivos. Codespaces y `VOCATUS_CLOUD_DEV=1` fuerzan datos DEMO; los informes de demostración no se exportan como mantenimiento real.
+En Vercel se mantienen los reportes en el navegador y se bloquea la escritura del sistema de archivos. Codespaces utiliza las fichas del repositorio. El exportador excluye los informes históricos marcados como demostración.
 
 Desde la raíz del repositorio, ejecutar `npm test` y `python -B 00-Proyecto/scripts/test_exportar_cmms.py` para comprobar persistencia, PDF, datos, acceso y exportación. Para exportar una bóveda externa, establecer `OBSIDIAN_VAULT` antes de ejecutar `python 00-Proyecto/scripts/exportar_cmms.py`.
 

@@ -40,7 +40,6 @@
   ],
   "functions": {
     "api/index.mjs": {
-      "includeFiles": "demo-vault/**",
       "maxDuration": 60
     }
   },

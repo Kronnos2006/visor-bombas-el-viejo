@@ -1,5 +1,4 @@
-// Adaptador para Vercel: reutiliza el handler de server.mjs en modo DEMO (solo lectura).
-process.env.VOCATUS_DEMO = '1';
+// Adaptador para Vercel: reutiliza el handler de server.mjs.
 const { handler,useCloudAccess } = await import('../server.mjs');
 const {assertAccountPreviewScope}=await import('../cloud-preview-config.js');
 if(assertAccountPreviewScope(process.env)){

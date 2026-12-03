@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Auditoría determinista: no importa SDK de IA ni realiza llamadas a modelos.
-import {readFile,readdir,mkdir,writeFile,stat,mkdtemp,rm} from 'node:fs/promises';
+import {readFile,readdir,mkdir,writeFile,stat,mkdtemp,rm,rmdir} from 'node:fs/promises';
 import {existsSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 import path from 'node:path';
@@ -60,7 +60,7 @@ export function testFilesOf(command){
 }
 async function probe(root){
  // Debe ejecutarse en proceso separado; esta configuración nunca apunta a la bóveda real.
- process.env.VERCEL='1';process.env.VOCATUS_DEMO='1';delete process.env.VISOR_PASSWORD;delete process.env.OBSIDIAN_VAULT;
+ process.env.VERCEL='1';delete process.env.VISOR_PASSWORD;
  delete process.env.GEMINI_API_KEY;delete process.env.OPENAI_API_KEY;
  const {handler}=await import(pathToFileURL(path.join(root,'visor-bombas/server.mjs')));
  async function request(url,body,token){
@@ -68,8 +68,8 @@ async function probe(root){
   const res={writeHead(status){this.status=status;},end(bytes){this.data=JSON.parse(bytes);}};await handler(req,res);return res;
  }
  const results=[],boot=await request('/api/bootstrap'),catalog=await request('/api/survey-catalog');
- if(boot.status!==200||catalog.status!==200||catalog.data.writable!==false||boot.data.maintenanceWritable!==false||!boot.data.demo)throw Error('No se confirmó el modo DEMO de solo lectura.');
- results.push('Bootstrap y catálogo DEMO de solo lectura');
+ if(boot.status!==200||catalog.status!==200||catalog.data.writable!==false||boot.data.maintenanceWritable!==false||boot.data.demo)throw Error('No se confirmó el modo de solo lectura sin datos de ejemplo.');
+ results.push('Bootstrap y catálogo de solo lectura');
  const unavailable=[];for(const pump of boot.data.sectorPumps){const result=await request('/api/pump?tag='+encodeURIComponent(pump.tag));if(result.status!==200||result.data.tag!==pump.tag)unavailable.push(pump.tag);}
  if(unavailable.length)throw Error('Fichas no consultables: '+unavailable.join(', '));
  results.push(boot.data.sectorPumps.length+' bombas con TAG consultables, incluso con datos mínimos');
@@ -83,7 +83,7 @@ export async function audit(root,options={maxAiPercent:25}){
  const started=new Date(),stamp=started.toISOString().replace(/[:.]/g,'-'),out=path.resolve(options.out||path.join(root,'informes-auditoria',stamp));
  await mkdir(out,{recursive:true});
  const checks=[];async function check(id,operation){const time=Date.now();try{const details=await operation();checks.push({id,status:'aprobado',durationMs:Date.now()-time,details});}catch(error){checks.push({id,status:'fallo',durationMs:Date.now()-time,error:error.message});}}
- const env={...process.env,VOCATUS_DEMO:'1',GEMINI_API_KEY:'',OPENAI_API_KEY:'',ANTHROPIC_API_KEY:''};
+ const env={...process.env,GEMINI_API_KEY:'',OPENAI_API_KEY:'',ANTHROPIC_API_KEY:''};
  for(const key of ['VERCEL','OBSIDIAN_VAULT','VOCATUS_CLOUD_DEV','CODESPACES','VISOR_PASSWORD'])delete env[key];
  await check('sintaxis',async()=>{
   const files=(await walk(path.join(root,'visor-bombas'),new Set(['vendor','node_modules','archivo','demo-vault','modelos','fotos','fotos3','expediente','referencias','texturas']))).filter(file=>/\.(?:js|mjs)$/.test(file));
@@ -98,7 +98,11 @@ export async function audit(root,options={maxAiPercent:25}){
   if(result.errors.length)throw Error(result.errors.join('\n'));return result;
  });
  await check('api-aislada',async()=>{
-  const result=spawnSync(process.execPath,[fileURLToPath(import.meta.url),'--probe'],{cwd:root,env,encoding:'utf8',timeout:60000,windowsHide:true,maxBuffer:4*1024*1024});
+  const fixture=await mkdtemp(path.join(os.tmpdir(),'vocatus-audit-probe-'));
+  let result;
+  try{
+   result=spawnSync(process.execPath,[fileURLToPath(import.meta.url),'--probe'],{cwd:root,env:{...env,OBSIDIAN_VAULT:fixture},encoding:'utf8',timeout:60000,windowsHide:true,maxBuffer:4*1024*1024});
+  }finally{await rmdir(fixture);}
   if(result.status!==0||result.error)throw Error(result.error?.message||result.stderr.trim()||'Falló el proceso de consulta');return JSON.parse(result.stdout.trim());
  });
  await check('suite-de-regresion',async()=>{
@@ -111,7 +115,7 @@ export async function audit(root,options={maxAiPercent:25}){
    for(let index=0;index<15;index++){const tag='P-'+(1401+index);await writeFile(path.join(notes,tag+'.md'),'---\n'+JSON.stringify({id:tag,tag,marca:'PRUEBA AISLADA',modelo:'Auditoria',sello_diametro_mm:'',orings:[],demostracion:true})+'\n---\n# '+tag+' · prueba aislada\n## Historial de intervenciones\nSin registros.\n','utf8');}
    const {plantPumps}=await import(pathToFileURL(path.join(root,'visor-bombas/public/sector-fotos.js')));
    for(const p of plantPumps){const note=p.documental||{id:p.tag,marca:p.marca,modelo:p.modelo,liquido:p.servicio,ubicacion:p.nombre,tamano:p.size,orings:[]};await writeFile(path.join(equipment,p.tag+'.md'),'---\n'+JSON.stringify({...note,id:p.tag,demostracion:true})+'\n---\n# Copia de referencia del código para pruebas\n','utf8');}
-   result=spawnSync(process.execPath,['--test',...files],{cwd:root,env:{...env,VOCATUS_DEMO:'0',OBSIDIAN_VAULT:fixture},encoding:'utf8',timeout:180000,windowsHide:true,maxBuffer:12*1024*1024});
+   result=spawnSync(process.execPath,['--test',...files],{cwd:root,env:{...env,OBSIDIAN_VAULT:fixture},encoding:'utf8',timeout:180000,windowsHide:true,maxBuffer:12*1024*1024});
   }finally{
    const relative=path.relative(path.resolve(os.tmpdir()),path.resolve(fixture));
    if(!relative.startsWith('..')&&!path.isAbsolute(relative)&&path.basename(fixture).startsWith('vocatus-audit-vault-'))await rm(fixture,{recursive:true,force:true});

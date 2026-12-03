@@ -4,7 +4,7 @@
 
 Tema compartido entre vista simple y completa; búsqueda por TAG, marca, modelo y serie; acciones de expediente; apartados plegables y ficha móvil con el 3D visible. Avance separa documentación y verificación en campo. El visor incorpora controles de cámara, progreso de descarga y recuperación del 3D.
 
-`npm test` ejecuta la misma suite desde la raíz y desde `visor-bombas/` (80 pruebas en esta revisión). La revisión visual automatizada está en `visor-bombas/tools/e2e-interfaz.mjs` desde la raíz; usa un servidor DEMO separado y requiere Playwright. Consultar [la documentación vigente](../00-Proyecto/Documentacion-visor/15-Interfaz-y-validacion-2026-10-26.md) para opciones, almacenamiento y pendientes de campo. Las notas antiguas de Obsidian son evidencia histórica.
+`npm test` ejecuta la misma suite desde la raíz y desde `visor-bombas/`. La revisión visual automatizada está en `visor-bombas/tools/e2e-interfaz.mjs` desde la raíz; usa un servidor de solo lectura y requiere Playwright. Consultar [la documentación vigente](../00-Proyecto/Documentacion-visor/15-Interfaz-y-validacion-2026-10-26.md) para opciones, almacenamiento y pendientes de campo. Las notas antiguas de Obsidian son evidencia histórica.
 
 
 Visor local unificado del sector fotografiado. Se abre en http://127.0.0.1:8766 y escucha únicamente en esta PC. La ficha, fotografías, historial, despiece e IA de cada bomba aparecen dentro de la misma experiencia.
@@ -13,22 +13,21 @@ Visor local unificado del sector fotografiado. Se abre en http://127.0.0.1:8766 
 
 Para trabajar con Obsidian, usar `Iniciar visor.cmd`. El lanzador detecta la bóveda **Vacatos** de esta instalación. `OBSIDIAN_VAULT` permite seleccionar otra ruta. El sector tiene 12 posiciones Bxx, incluyendo B22 sin uso; los datos técnicos se leen de las fichas `00-Proyecto/equipos/Bxx.md`, mientras el código del sector aporta fotos y geometría ilustrativa.
 
-Se necesita Node.js. El lanzador busca primero el runtime disponible en esta PC y después `node` en PATH. Las medidas, asociaciones, códigos e historiales preparados para la propuesta siguen rotulados DEMO / POR CONFIRMAR.
+Se necesita Node.js. El lanzador busca primero el runtime disponible en esta PC y después `node` en PATH. Los campos pendientes se muestran como «Por confirmar».
 
 ## Trabajar en GitHub Codespaces
 
-El repositorio incluye `.devcontainer/devcontainer.json`. Al abrirlo en Codespaces, el servidor usa automáticamente `demo-vault`, escucha el puerto 8766 y GitHub abre una vista previa privada. Ejecutar `npm start` si la terminal no lo inicia automáticamente.
+El repositorio incluye `.devcontainer/devcontainer.json`. Al abrirlo en Codespaces, el servidor usa las fichas del repositorio, escucha el puerto 8766 y GitHub abre una vista previa privada. Ejecutar `npm start` si la terminal no lo inicia automáticamente.
 
 Codespaces se usa para desarrollar y revisar la propuesta. No es el alojamiento permanente. El puerto debe mantenerse **Private** y los cambios deben guardarse con Git antes de eliminar el Codespace. La bóveda real de Obsidian, las claves y los informes reales no se incluyen en el repositorio.
 
 ## Expedientes integrados
 
 - La barra lateral muestra las doce posiciones del sector fotografiado disponibles en la bóveda.
-- Cada selección abre su foto exterior, foto de placa asociada para la demo, ficha, historial, despiece e IA.
+- Cada selección abre su foto exterior, foto de placa vinculada, ficha, historial, despiece e IA.
 - En local, los informes y sus PDF se guardan en `00-Proyecto/Mantenimiento` de la misma bóveda. Al eliminar, pasan a la papelera de Obsidian. Los reportes antiguos del navegador pueden importarse desde Historial; se conservan hasta completar el guardado.
 - En Vercel los reportes se guardan solo en ese navegador. El servidor informa que no tiene escritura persistente.
 - En modo real el gráfico utiliza solo mediciones registradas. Campos sin presión o caudal quedan vacíos; los informes sin mediciones permanecen en la lista y no añaden puntos al gráfico.
-- P-9001 y P-9002 permanecen solamente como datos internos de prueba automática y no aparecen en la interfaz.
 
 ## Funciones
 
@@ -61,17 +60,16 @@ La iluminación mejora la apariencia. La arquitectura del despiece es la de la n
 
 Agregar la clave API en «Conectar Gemini» o mediante `GEMINI_API_KEY`. La clave introducida en el diálogo solo se conserva en memoria hasta cerrar el servidor.
 
-Cada consulta lee y envía a Google el expediente DEMO integrado de la bomba seleccionada; no envía planos. El contexto identifica los datos ficticios y pendientes. Sin clave no hay respuestas simuladas. Se necesitan internet, un modelo disponible y cuota. La suscripción a un chat no configura la API automáticamente. Las hipótesis requieren revisión técnica. El chat no se guarda automáticamente en Obsidian.
+Cada consulta lee y envía a Google el expediente disponible de la bomba seleccionada; no envía planos. El contexto identifica los datos pendientes. Sin clave no hay respuestas simuladas. Se necesitan internet, un modelo disponible y cuota. La suscripción a un chat no configura la API automáticamente. Las hipótesis requieren revisión técnica. El chat no se guarda automáticamente en Obsidian.
 
 ## Configuración
 
-- `VOCATUS_DEMO=1`: usa exclusivamente `demo-vault`, incluso si existe `OBSIDIAN_VAULT`.
-- `VOCATUS_DEMO=0` o ausente en local: usa `OBSIDIAN_VAULT`, la bóveda `Vacatos` junto al visor si existe, o la base `00-Proyecto` del checkout.
+- `OBSIDIAN_VAULT`: selecciona la bóveda local. Por defecto se usa `Vacatos` si existe o la base `00-Proyecto` del checkout.
 - `OBSIDIAN_VAULT`: ruta de la bóveda real con `00-Proyecto/bombas` y `00-Proyecto/equipos`.
 - `GEMINI_API_KEY`, `GEMINI_MODEL`: configuración opcional de Gemini.
 - `PORT`: 8766 por defecto.
 - `VISOR_PASSWORD` (solo Vercel): si existe, todo el sitio pide contraseña (`middleware.js` para páginas y fotos, `server.mjs` para la API). El usuario del cuadro puede ser cualquiera. Sin la variable el sitio queda abierto.
-- `VOCATUS_CLOUD_DEV=1`: habilita el host temporal de Codespaces, escucha en la interfaz del contenedor y fuerza datos DEMO.
+- `VOCATUS_CLOUD_DEV=1`: habilita el host temporal de Codespaces, y escucha en la interfaz del contenedor.
 
 ## Dependencias
 
@@ -81,9 +79,9 @@ Three.js 0.170.0 y js-yaml 4.1.0 están incluidos localmente con sus licencias. 
 
 - `npm test` (`node --test test.mjs test-campo.mjs`): YAML, fichas reales, rutas, controles de acceso, levantamiento de campo en bóveda temporal, avance, PDF de solicitud y contraseña.
 - `node test-layout.mjs`: separación geométrica de tanques, bombas y pedestales.
-- `node test-sector.mjs`: escena fotográfica, expedientes DEMO, 15 tanques y fotografías vinculadas.
+- `node test-sector.mjs`: escena fotográfica, expedientes de equipos, 15 tanques y fotografías vinculadas.
 - `node test-sector-confirmado.mjs`: B22 visible como SIN USO sin fabricante atribuido; sello registrado separado de la referencia del fabricante (la consulta no modifica la ficha).
-- `node test-demo.mjs`: fichas demo, selección inválida, documento vinculado y guardado/lectura de un informe temporal que se elimina al terminar.
+- `node test-produccion.mjs`: comprueba el catálogo web de solo lectura y la ausencia de equipos e historial ficticios.
 - `node --test test-integration.mjs test-config.mjs test-reportes.mjs`: Bxx, cambios en Obsidian, guardado y recarga de informes/PDF, papelera, importación idempotente, fechas, modos de nube y mediciones ausentes.
 - Desde la raíz del repositorio: `python -B 00-Proyecto/scripts/test_exportar_cmms.py` comprueba formatos nuevo y antiguo, activos Bxx, exclusión DEMO y referencias válidas.
 
@@ -98,8 +96,8 @@ Documentación de Gemini: https://ai.google.dev/api/
 
 Abrir `00-Proyecto/Documentacion-visor/00-Inicio.md` en la bóveda real. Incluye manual, arquitectura, pruebas, pendientes y código completo propio en notas legibles. `node tools/documentar.mjs` regenera el inventario y la copia documental de la revisión del 2026-10-07; no ejecuta pruebas. Antes de una nueva revisión, actualizar su fecha y conclusiones. La copia documental no es la aplicación activa.
 
-## Publicar en Vercel (versión DEMO, solo lectura)
+## Publicar en Vercel (solo lectura)
 
-`api/index.mjs` y `vercel.json` publican el visor en Vercel con los datos DEMO. En Vercel: **Add New → Project**, importar este repositorio y poner **Root Directory = `visor-bombas`**. Las fotos y el visor se sirven desde `public/`; la API de lectura (`/api/bootstrap`, `/api/pump`) corre como función. En Vercel no funcionan Gemini ni «Guardar informe» (carpeta de solo lectura, sin clave persistente). La bóveda real, los planos y las claves no se incluyen.
+`api/index.mjs` y `vercel.json` publican el visor en Vercel con el catálogo integrado de equipos. En Vercel: **Add New → Project**, importar este repositorio y poner **Root Directory = `visor-bombas`**. Las fotos y el visor se sirven desde `public/`; la API de lectura (`/api/bootstrap`, `/api/pump`) corre como función. En Vercel no funcionan Gemini ni «Guardar informe» (carpeta de solo lectura, sin clave persistente). La bóveda real, los planos y las claves no se incluyen.
 
 **Contraseña:** antes de cargar cualquier dato real, en Vercel ir a **Settings → Environment Variables**, crear `VISOR_PASSWORD` con una clave y volver a desplegar. El navegador la pide una vez por sesión. En Vercel el levantamiento no escribe en Obsidian: descarga el paquete `.json` para cargarlo después en la computadora.
