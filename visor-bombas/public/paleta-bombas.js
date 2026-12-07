@@ -11,26 +11,39 @@ export function crearPaleta({contenedor,lista,alSenalar=()=>{},alDejar=()=>{}}){
  raiz.innerHTML='<button type="button" class="paleta-boton" aria-expanded="false" aria-controls="paleta-cuerpo"><span>Bombas</span> <b id="paleta-cuenta"></b> <i aria-hidden="true">▾</i></button><div id="paleta-cuerpo" hidden><input type="search" id="paleta-buscar" placeholder="Buscar bomba" aria-label="Buscar bomba en esta área"><div id="paleta-filas"></div></div>';
  contenedor.append(raiz);
  const boton=raiz.querySelector('.paleta-boton'),cuerpo=raiz.querySelector('#paleta-cuerpo'),buscar=raiz.querySelector('#paleta-buscar'),filas=raiz.querySelector('#paleta-filas'),cuenta=raiz.querySelector('#paleta-cuenta');
- const abrir=si=>{cuerpo.hidden=!si;boton.setAttribute('aria-expanded',String(si));raiz.classList.toggle('abierta',si);escribir(si?'1':'0');};
+ const abrir=si=>{
+  cuerpo.hidden=!si;
+  boton.setAttribute('aria-expanded',String(si));
+  raiz.classList.toggle('abierta',si);
+  escribir(si?'1':'0');
+  pintar();
+ };
  boton.onclick=()=>abrir(cuerpo.hidden);
  function pintar(){
-  const originales=[...lista.querySelectorAll('button.pump-row')].map(b=>({b,titulo:b.querySelector('strong')?.textContent||'',detalle:b.querySelector('small')?.textContent||'',texto:b.textContent,activa:b.classList.contains('active')}));
-  cuenta.textContent=originales.length;
-  const visibles=filtrarFilas(originales,buscar.value);filas.replaceChildren();
-  if(!visibles.length){const p=document.createElement('p');p.textContent='No hay bombas.';filas.append(p);}
+  const botones=lista.querySelectorAll('button.pump-row');
+  cuenta.textContent=botones.length;
+  if(cuerpo.hidden||raiz.hidden){
+   if(filas.firstChild)filas.replaceChildren();
+   return;
+  }
+  const originales=Array.from(botones,b=>({b,texto:b.textContent}));
+  const visibles=filtrarFilas(originales,buscar.value);
+  const contenido=document.createDocumentFragment();
+  if(!visibles.length){const p=document.createElement('p');p.textContent='No hay bombas.';contenido.append(p);}
   for(const o of visibles){
-   const f=document.createElement('button');f.type='button';f.className='paleta-fila'+(o.activa?' activa':'');
-   const t=document.createElement('strong');t.textContent=o.titulo;const d=document.createElement('small');d.textContent=o.detalle;f.append(t,d);
+   const f=document.createElement('button');f.type='button';f.className='paleta-fila'+(o.b.classList.contains('active')?' activa':'');
+   const t=document.createElement('strong');t.textContent=o.b.querySelector('strong')?.textContent||'';
+   const d=document.createElement('small');d.textContent=o.b.querySelector('small')?.textContent||'';f.append(t,d);
    const tag=o.b.dataset.tag||null,pendiente=o.b.dataset.pending??null;
    f.onclick=()=>o.b.click();
    f.onmouseenter=f.onfocus=()=>alSenalar({tag,pendiente});f.onmouseleave=f.onblur=()=>alDejar();
-   filas.append(f);
+   contenido.append(f);
   }
+  filas.replaceChildren(contenido);
  }
  buscar.oninput=pintar;
  document.addEventListener('vocatus:lista',pintar);
  const guardado=leer();abrir(guardado===null?!matchMedia('(max-width:900px)').matches:guardado==='1');
- pintar();
  let visible=null;
- return {mostrar(si){if(si!==visible){visible=si;raiz.hidden=!si;if(!si)alDejar();}},pintar};
+ return {mostrar(si){if(si!==visible){visible=si;raiz.hidden=!si;if(si){if(!filas.firstChild)pintar();}else alDejar();}},pintar};
 }

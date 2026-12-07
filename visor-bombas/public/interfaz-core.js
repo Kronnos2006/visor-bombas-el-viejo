@@ -1,7 +1,8 @@
 // Reglas de presentación compartidas, sin acceso a archivos ni almacenamiento.
 export const knownValue=v=>v!=null&&String(v).trim()!==''&&!/^(?:por confirmar|sin dato|sin levantar|pendiente|<pendiente)/i.test(String(v).trim());
 export const normalizeSearch=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[\s\-–—]+/g,'');
-export const searchPump=(p,q)=>normalizeSearch([p.tag,p.nombre,p.servicio,p.zona,p.marca,p.modelo,p.serie,p.size].filter(v=>v!=null).join(' ')).includes(normalizeSearch(q));
+export const pumpSearchText=p=>normalizeSearch([p.tag,p.nombre,p.servicio,p.zona,p.marca,p.modelo,p.serie,p.size].join(' '));
+export const searchPump=(p,q)=>pumpSearchText(p).includes(normalizeSearch(q));
 export {verificationOf,verificationText} from './verification-core.js';
 export function completeness(p={}){
  const spec=n=>(p.specs||[]).find(([k])=>k===n)?.[1];
