@@ -205,13 +205,23 @@ export async function handler(req,res) {
     if (ON_VERCEL && error.code === 'ENOENT') return [];
     throw error;
    });
-   for(const name of noteNames.filter(n=>/^P-\d{4}[A-Z]?\.md$/.test(n)).sort()) {
-    try { const p=await readPump(name.slice(0,-3)); pumps.push({tag:p.tag,...p.data}); } catch(e) {errors.push({file:name,error:e.message});}
-   }
    const sectorPumps = [];
-   for (const base of plantPumps) {
-    try { const p = await readPump(base.tag); sectorPumps.push(p.data); }
-    catch (e) { errors.push({file:`equipos/${base.tag}.md`, error:e.message}); }
+   const entries = [
+    ...noteNames.filter(n=>/^P-\d{4}[A-Z]?\.md$/.test(n)).sort()
+     .map(file=>({file,tag:file.slice(0,-3),sector:false})),
+    ...plantPumps.map(({tag})=>({file:`equipos/${tag}.md`,tag,sector:true})),
+   ];
+   // Acotar las lecturas simultáneas y conservar el orden de las fichas y los errores.
+   const batchSize=16;
+   for(let offset=0;offset<entries.length;offset+=batchSize){
+    const batch=entries.slice(offset,offset+batchSize);
+    const results=await Promise.allSettled(batch.map(({tag})=>readPump(tag)));
+    results.forEach((result,index)=>{
+     const {file,sector}=batch[index];
+     if(result.status==='rejected')errors.push({file,error:result.reason.message});
+     else if(sector)sectorPumps.push(result.value.data);
+     else pumps.push({tag:result.value.tag,...result.value.data});
+    });
    }
    return send(res,200,{pumps,sectorPumps,errors,token:TOKEN,geminiConfigured:!!apiKey,model,demo:DEMO,vaultName:path.basename(VAULT),maintenanceWritable:configuration.writable});
   }
