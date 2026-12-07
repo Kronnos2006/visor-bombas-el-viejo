@@ -2,7 +2,7 @@
 // la campana muestra los avisos de cada persona en tiempo real. La base de datos decide los permisos.
 import {surveyConnection} from './cloud-surveys.js';
 import {cloudWorkflow} from './cloud-workflow.js';
-import {iniciarMoverBombas} from './mover-bombas.js?v=20261112a';
+import {iniciarMoverBombas} from './mover-bombas.js?v=editar-plano';
 
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
@@ -11,7 +11,7 @@ const FALTA_SQL=/vocatus_(incidents|notifications|team)|PGRST20[25]|does not exi
 const ESTADO={abierto:'Abierto',visto:'Revisado',resuelto:'Resuelto'};
 const fecha=t=>{try{return new Date(t).toLocaleString('es-CR',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});}catch{return '';}};
 
-let conexion=null,yo={id:null,nombre:'',admin:false},equipo=[],avisos=[],reportes=[],filtroReportes='abiertos',sinSql=false,incidenteParaOrden=null;
+let conexion=null,yo={id:null,nombre:'',admin:false,adminPlano:false},equipo=[],avisos=[],reportes=[],filtroReportes='abiertos',sinSql=false,incidenteParaOrden=null;
 
 // ---------- Utilidades sin pantalla (también se prueban) ----------
 // Bombas que están en la planta según la lista de asignación (no depende de que el 3D ya esté cargado).
@@ -43,7 +43,13 @@ async function conectar(){
  if(!conexion)return false;
  yo.id=conexion.userId;
  try{const me=await(await fetch('/api/auth/me',{credentials:'same-origin'})).json();yo.admin=me?.user?.role==='admin';yo.nombre=me?.user?.name||me?.user?.username||'';}catch{}
- try{const r=await conexion.client.rpc('vocatus_account');if(!r.error&&r.data){yo.admin=r.data.role==='admin';yo.nombre=r.data.name||yo.nombre;}}catch{}
+ try{
+  const {data,error}=await conexion.client.rpc('vocatus_account');
+  if(!error&&data){
+   yo.admin=data.role==='admin';yo.nombre=data.name||yo.nombre;
+   yo.adminPlano=yo.admin&&data.status==='approved'&&data.active===true&&!data.mustChange&&data.sessionValid===true;
+  }
+ }catch{}
  document.body.classList.toggle('vocatus-admin',yo.admin);document.body.classList.toggle('vocatus-no-admin',!yo.admin);
  try{const r=await conexion.client.rpc('vocatus_team');if(r.error)throw r.error;equipo=Array.isArray(r.data)?r.data:[];}catch(e){equipo=[];if(FALTA_SQL.test(e?.message||''))sinSql=true;}
  return true;
@@ -305,7 +311,7 @@ async function iniciar(){
  montarCampana();cargarAsignacion();
  const conectado=await conectar();
  // Posiciones guardadas de las bombas: se aplican para todos; mover arrastrando, solo el administrador.
- iniciarMoverBombas({admin:conectado&&yo.admin});
+ iniciarMoverBombas({admin:conectado&&yo.adminPlano});
  // La sección de órdenes la arma otro módulo cuando cargan las bombas: se espera a que aparezca una sola vez.
  const enganchar=()=>{
   if(!$('#reportes-planta')&&$('#ordenes-trabajo')){montarReportes();mejorarFormularioOrden();pintarReportes();if(conexion)cargarReportes();}

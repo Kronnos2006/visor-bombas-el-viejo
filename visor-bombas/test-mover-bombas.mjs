@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 const m=new Map();globalThis.localStorage={getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v)};
-const {girarPunto,limpiarPosicion,piezaDentro}=await import('./public/mover-bombas.js');
+const {girarPunto,limpiarPosicion,limpiarAlta,piezaDentro}=await import('./public/mover-bombas.js');
 
 test('girar un punto alrededor del centro de la bomba',()=>{
  const [x,z]=girarPunto(2,0,0,0,90);assert.ok(Math.abs(x)<1e-9);assert.ok(Math.abs(z+2)<1e-9);
@@ -14,6 +14,14 @@ test('las posiciones se validan antes de guardar',()=>{
  assert.equal(limpiarPosicion({key:'',x:1,z:1}),null);
  assert.equal(limpiarPosicion({key:'a',x:'nada',z:1}),null);
  assert.equal(limpiarPosicion({key:'a',x:9000,z:1}),null);
+ assert.equal(limpiarPosicion({key:'a',x:null,z:1}),null);
+});
+
+test('un alta conserva su identidad y sector al actualizar su posición',()=>{
+ const alta={key:'alta:B91',nombre:'  Bomba de prueba  ',sector:'torre',x:8,y:2.12345,z:-4,giro:370};
+ assert.deepEqual(limpiarAlta(alta),{...alta,nombre:'Bomba de prueba',y:2.123,giro:10});
+ for(const cambios of [{key:'alta:B000'},{nombre:' '},{sector:'otro'},{y:null},{y:5001}])
+  assert.equal(limpiarAlta({...alta,...cambios}),null);
 });
 test('solo se mueven las piezas que caen dentro de la bomba y no son más grandes que ella',()=>{
  const bomba={min:[0,0,0],max:[2,2,1]};
@@ -28,7 +36,8 @@ test('la base: todos leen las posiciones, solo el administrador las guarda, con 
 });
 test('el botón de mover solo se arma para el administrador',async()=>{
  const js=await readFile(new URL('./public/tareas-avisos.js',import.meta.url),'utf8');
- assert.match(js,/iniciarMoverBombas\(\{admin:conectado&&yo\.admin\}\)/);
+ assert.match(js,/iniciarMoverBombas\(\{admin:conectado&&yo\.adminPlano\}\)/);
+ assert.match(js,/yo\.adminPlano=yo\.admin&&data\.status==='approved'&&data\.active===true&&!data\.mustChange&&data\.sessionValid===true/);
  const mv=await readFile(new URL('./public/mover-bombas.js',import.meta.url),'utf8');
  assert.match(mv,/if\(!admin\)return;/);
 });
