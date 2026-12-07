@@ -39,7 +39,6 @@ import {sealTitle, sealRecord, sealReference} from './sellos-fabricante.js';
 import {rangoTemperaturaTrabajo, formatoRangoTemperatura} from './temperatura-trabajo.js';
 import {listReports, deleteReport, configureReports, reportsInObsidian, reportsInCloud, importReports} from './reportes.js';
 import {reportMeasurements} from './measurements.js';
-import {renderRechartsHistory} from './vendor/history-chart.js';
 import {createAnatomyView,labelPositions} from './anatomy-view.js';
 import {buildPumpModel} from './pump-model.js?v=montaje-monobloque';
 import {buildN32Unit} from './bomba-n32-125-unidad.js?v=proporciones';
@@ -78,8 +77,7 @@ function areaName(id){return SECTORES_INT.find(s=>s.id===id)?.nombre||AREA(id)?.
 function chooseArea(id){
  if(id==='tanques'||id==='torre')id='sector:'+id;
  if(state.view!=='plant'||state.pump)$('#back').click();
- if(id.startsWith('sector:')){setArea('integrado',false);state.filtroInt=id.slice(7)||null;aplicarFiltroInt();applyArea();if($('#area'))$('#area').value=state.filtroInt?'sector:'+state.filtroInt:'integrado';renderList();flyIntegrado();return;}
- if(id==='integrado'){state.filtroInt=null;aplicarFiltroInt();}
+ if(id.startsWith('sector:')){setArea(id,false);flyIntegrado();return;}
  setArea(id);
 }
 let busyAI=false;
@@ -286,7 +284,8 @@ function initScene(){
  renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,logarithmicDepthBuffer:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setClearColor(0,0);renderer.localClippingEnabled=true;if(new URLSearchParams(location.search).has('medir'))window.__visor={renderer,get scene(){return scene;},get camera(){return camera;}};viewport.prepend(renderer.domElement);
  scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(43,1,.1,600);camera.position.set(-18,85,80);controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.minDistance=4;controls.maxDistance=190;controls.maxPolarAngle=Math.PI*.49;controls.target.set(-18,0,8);controls.addEventListener('start',()=>cameraFlight=null);
  scene.add(new THREE.HemisphereLight(0xd8efe6,0x263c40,2.5));const light=new THREE.DirectionalLight(0xffecd5,3.5);light.position.set(-5,12,8);scene.add(light);const rim=new THREE.DirectionalLight(0x95bcde,2);rim.position.set(5,3,-7);scene.add(rim);
- plant=new THREE.Group();pumpGroup=new THREE.Group();scene.add(plant,pumpGroup);pumpGroup.visible=false;buildPump();
+ plant=new THREE.Group();pumpGroup=new THREE.Group();scene.add(plant,pumpGroup);pumpGroup.visible=false;
+ if(!state.sector)buildPump();
  try{render3D=aplicarRealismo({THREE,renderer,scene,camera});}catch(err){console.warn('Realismo no aplicado:',err.message);}
  anatomy=createAnatomyView({THREE,root:pumpGroup,renderer});anatomy.register(componentGroups);
  let resizeTimer=null,previousSize=null;const observer=new ResizeObserver(()=>{const w=viewport.clientWidth,h=viewport.clientHeight;if(!w||!h)return;const changed=previousSize&&(previousSize[0]!==w||previousSize[1]!==h);previousSize=[w,h];renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();if(changed){clearTimeout(resizeTimer);resizeTimer=setTimeout(refitCurrentView,120);}});observer.observe(viewport);
@@ -319,6 +318,16 @@ function normalize(s){return normalizeSearch(s); }
 function renderList(){const q=normalize($('#search').value),area=state.area,tipo=$('#tipo').value,marca=$('#marca').value;const selectedArea=area;const list=state.pumps.filter(p=>(esAdmin()||pumpVisibility.stateOf(claveTag(p.tag))!=='quitada')&&(state.area!=='integrado'||!state.filtroInt||(integrado?.asignacion?(pumpObjectsInt[p.tag]?.userData.sectorInt===state.filtroInt):areaOf(p)===state.filtroInt))&&(!selectedArea||areaOf(p)===selectedArea||selectedArea==='integrado')&&(!tipo||tipoDe(p).includes(tipo))&&(!marca||p.marca===marca)&&searchPump(p,q));$('#pump-list').innerHTML=list.map(p=>`<button class="pump-row ${state.pump?.tag===p.tag?'active':''}" data-tag="${esc(p.tag)}"><i>↗</i><strong>${esc(p.tag)}</strong><small>${esc(pumpNames.nameOf(claveTag(p.tag))||integrado?.asignacion?.excel[p.tag]?.nombre||p.nombre||p.servicio)} · ${esc(areaName(areaEnMapa(p)))}${pumpVisibility.stateOf(claveTag(p.tag))?' · '+pumpVisibility.stateOf(claveTag(p.tag)):''}</small></button>`).join('')||`<p class="muted">${area&&AREA(area)?.modelo?'No hay bombas registradas en esta área.':'No hay coincidencias.'}</p>`;const pendientes=(state.area==='integrado'?integrado?.references||[]:[]).filter(p=>!p.fichaTag&&(esAdmin()||pumpVisibility.stateOf(clavePendiente(p))!=='quitada')&&(!state.filtroInt||sectorDe(p.sector)===state.filtroInt)&&(!tipo&&!marca)&&normalize(`${p.tagAsignado||''} ${p.nombre} ${SECTORES_INT.find(x=>x.id===sectorDe(p.sector))?.nombre||''}`).includes(q));
  if(pendientes.length){if(!list.length)$('#pump-list').innerHTML='';$('#pump-list').insertAdjacentHTML('beforeend',pendientes.map(p=>`<button class="pump-row ${state.pump?.pending===p?'active':''}" data-pending="${integrado.references.indexOf(p)}"><i>↗</i><strong>${esc(p.tagAsignado||pumpNames.nameOf(clavePendiente(p))||'Bomba '+p.numero)}</strong><small>${esc(SECTORES_INT.find(x=>x.id===sectorDe(p.sector))?.nombre)}${p.tagAsignado?' · '+(integrado.asignacion?.excel[p.tagAsignado]?.nombre||''):' · sin TAG'}${pumpVisibility.stateOf(clavePendiente(p))?' · '+pumpVisibility.stateOf(clavePendiente(p)):''}</small></button>`).join(''));$('#pump-list').querySelectorAll('[data-pending]').forEach(b=>b.onclick=()=>selectPendingPump(integrado.references[Number(b.dataset.pending)]));}
  $('#count').textContent=`${list.length+pendientes.length} de ${state.pumps.length+(state.area==='integrado'?(integrado?.references.length||0):0)}`;$('#count').title=state.pumps.length+' equipos con TAG'+(state.area==='integrado'?' + '+(integrado?.references.length||0)+' referencias 3D sin TAG':'');$('#count-breakdown').textContent=list.length+' con TAG + '+pendientes.length+' referencias sin TAG en esta vista';$('#clear-filters').hidden=!(q||tipo||marca||state.filtroInt||state.area!=='integrado');$('#pump-list').querySelectorAll('button[data-tag]').forEach(b=>b.onclick=()=>selectPump(b.dataset.tag));document.dispatchEvent(new CustomEvent('vocatus:lista'));}
+function updateListSelection(){
+ const active=state.pump;
+ $('#pump-list').querySelectorAll('button.pump-row').forEach(row=>{
+  const pending=row.dataset.pending;
+  row.classList.toggle('active',pending===undefined
+   ?row.dataset.tag===active?.tag
+   :!!active?.pending&&integrado?.references[Number(pending)]===active.pending);
+ });
+ document.dispatchEvent(new CustomEvent('vocatus:lista'));
+}
 async function selectPump(tag){
  if(state.sector)return selectPhotoPump(tag);
  rememberDetailOrigin();
@@ -335,7 +344,7 @@ async function selectPump(tag){
    fly([v.x+3,v.y+7,v.z+5],[v.x,v.y,v.z],700);
    setTimeout(()=>{if(ticket!==state.loading)return;state.view='pump';plant.visible=false;pumpGroup.visible=true;camera.position.set(5,4,8);controls.target.set(0,0,0);fly([8,7,12],[0,0,0],700);},720);
   }else{plant.visible=false;pumpGroup.visible=true;fly([8,7,12],[0,0,0]);}
- }setViewButtons(false);renderList();selectPart(null);
+ }setViewButtons(false);updateListSelection();selectPart(null);
  }catch(e){if(e.code==='PUMP_NOT_AVAILABLE'){state.pump=null;await refresh();if(state.pumps.length)await selectPump(state.pumps[0].tag);toast('Lista actualizada al modo activo.');}else toast(e.message);}
 }
 function selectPart(index,subcomponent=null){
@@ -518,7 +527,7 @@ $('#back').onclick=()=>{
 };
 $('#breadcrumb').onclick=()=>{if(!$('#back').hidden)$('#back').click();};
 $('#top').onclick=()=>{if(camera){if(state.view==='plant')flyArea(state.area,'superior');else fly([0,25,.1],[0,0,0]);}setViewButtons(true);};$('#iso').onclick=()=>{if(camera){if(state.view==='plant')flyArea(state.area);else fly([10,8,state.explode>30?21:12],[0,0,0]);}setViewButtons(false);};
-$('#clear-filters').onclick=()=>{$('#search').value='';$('#tipo').value='';$('#marca').value='';chooseArea('integrado');renderList();$('#search').focus();};
+$('#clear-filters').onclick=()=>{$('#search').value='';$('#tipo').value='';$('#marca').value='';chooseArea('integrado');$('#search').focus();};
 $('#search').oninput=renderList;$('#area').onchange=()=>chooseArea($('#area').value||'planta');for(const id of ['#tipo','#marca'])$(id).onchange=renderList;document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{state.tab=b.dataset.tab;renderPanel();});
 $('#close-settings').onclick=()=>$('#settings').close();$('#close-report').onclick=()=>$('#report-dialog').close();
 $('#config-form').onsubmit=async e=>{e.preventDefault();const form=e.target;try{const r=await api('/api/config',Object.fromEntries(new FormData(form)));state.configured=r.configured;state.model=r.model;form.elements.apiKey.value='';$('#settings').close();renderPanel();toast('Clave guardada solo durante esta sesión.');}catch(e){$('#config-error').textContent=e.message;}};
@@ -624,13 +633,26 @@ function selectPhotoPump(tag){
  $('#selected-tag').textContent=tag;$('#selected-name').textContent=`${p.marca} ${p.modelo} · ${p.nombre}`;$('#source-status').textContent=p.inactive?'SIN USO · SIN DATOS TÉCNICOS':'DATOS APORTADOS · GEOMETRÍA APROXIMADA';
  $('#scene-title').textContent=tag+' · Exterior';$('#breadcrumb').textContent='PLANTA / '+areaName(state.area==='integrado'?(state.filtroInt||areaOf(p)):areaOf(p)).toUpperCase()+' / '+tag;$('#back').hidden=false;
  $('#scene-help').textContent='Arrastrá para girar · Rueda para acercarte';
+ const referencia=fichaActual.then(async actual=>{
+  if(ticket===state.loading)return loadPumpReference(actual);
+ }).catch(error=>{
+  if(ticket===state.loading)console.warn('No se pudo preparar el modelo de la bomba',error);
+  return {};
+ });
  const show=async()=>{
-  const actual=await fichaActual;
-  if(ticket!==state.loading)return;
-  const {cad,profile}=await loadPumpReference(actual);
+  const {cad,profile}=await referencia||{};
   if(ticket!==state.loading)return;
   state.view='pump';if($('#torre-planta-tools'))$('#torre-planta-tools').hidden=true;if(pumpGroup){clearGroup(pumpGroup);componentGroups.length=0;for(let i=markers.length-1;i>=0;i--)if(markers[i].kind==='part'){markers[i].el.remove();markers[i].leader?.remove();markers.splice(i,1);}buildPump(p.variant,cad,profile);}if($('#torre-tools'))$('#torre-tools').hidden=true;if($('#integrado-tools'))$('#integrado-tools').hidden=true;if(scene){if(photoDetail){clearGroup(photoDetail);scene.remove(photoDetail);}photoDetail=buildInstalledReference(THREE,profile)||crearModeloCaldera(THREE,profile?.modelo)||exterior(THREE,p.scale*1.7,p.variant);if(areaOf(p)==='tanques')cubiertaFotografica(THREE,photoDetail);scene.add(photoDetail);}setPhotoDetail(!!activePumpReference);renderPanel();};
- if(plant?.visible&&areaOf(p)!==state.area&&state.area!=='planta'&&state.area!=='integrado')setArea(areaOf(p),false);transitionToPump(ticket,pumpWorld(p.tag)||new THREE.Vector3(p.x,0,p.z),show);renderList();renderPanel();setViewButtons(false);
+ if(plant?.visible&&areaOf(p)!==state.area&&state.area!=='planta'&&state.area!=='integrado')setArea(areaOf(p),false);
+ else updateListSelection();
+ renderPanel();
+ setViewButtons(false);
+ transitionToPump(ticket,pumpWorld(p.tag)||new THREE.Vector3(p.x,0,p.z),()=>{
+  // Dejar que se pinte la ficha antes de construir la geometría del detalle.
+  if(reducedMotion.matches||!plant?.visible){
+   requestAnimationFrame(()=>requestAnimationFrame(()=>{if(ticket===state.loading)show();}));
+  }else show();
+ });
 
 }
 
@@ -813,10 +835,12 @@ async function mountHistoryChart(pump,reports){
    records.push({fecha:r.date||'Sin fecha',tipo:r.demonstration?'Informe DEMO':'Informe de mantenimiento',demo:!!r.demonstration,origen,
     presion:m.pressure,caudal:m.flow,detalle:r.title||'Informe sin título',responsable:r.author||''});
   }
- }catch(error){if(mount.isConnected&&state.pump?.tag===tag){mount.replaceChildren();showHistoryLoadError(error,tag);}return;}
- records.sort((a,b)=>String(a.fecha).localeCompare(String(b.fecha)));
- if(!mount.isConnected||state.pump?.tag!==tag)return;
- renderRechartsHistory(mount,{pumpTag:tag,records,nominalPressure,nominalFlow,ambiguos});
+  records.sort((a,b)=>String(a.fecha).localeCompare(String(b.fecha)));
+  if(!mount.isConnected||state.pump?.tag!==tag)return;
+  const {renderRechartsHistory}=await import('./vendor/history-chart.js');
+  if(!mount.isConnected||state.pump?.tag!==tag)return;
+  renderRechartsHistory(mount,{pumpTag:tag,records,nominalPressure,nominalFlow,ambiguos});
+ }catch(error){if(mount.isConnected&&state.pump?.tag===tag){mount.replaceChildren();showHistoryLoadError(error,tag);}}
 }
 
 async function paintReports(tag,reports){
@@ -1315,7 +1339,11 @@ function aplicarFiltroInt(){
 function flyIntegrado(){
  const a=AREA('integrado'),g=areaGroups.integrado,c=state.filtroInt&&integrado?.info&&cajaSector(integrado.info,state.filtroInt);
  if(!g||!c)return flyArea('integrado');
- g.updateMatrixWorld(true);let box=cajaVisible(THREE,g);if(VISTA_FBX_AGUA||box.isEmpty())box=new THREE.Box3(new THREE.Vector3(...c.min),new THREE.Vector3(...c.max)).applyMatrix4(g.matrixWorld);if(state.filtroInt==='torre'&&state.primeraPlanta&&primeraPlanta.height!==null)box.max.y=Math.min(box.max.y,primeraPlanta.height);ajustarSol(box);
+ g.updateMatrixWorld(true);
+ let box=VISTA_FBX_AGUA?new THREE.Box3():cajaVisible(THREE,g);
+ if(box.isEmpty())box=new THREE.Box3(new THREE.Vector3(...c.min),new THREE.Vector3(...c.max)).applyMatrix4(g.matrixWorld);
+ if(state.filtroInt==='torre'&&state.primeraPlanta&&primeraPlanta.height!==null)box.max.y=Math.min(box.max.y,primeraPlanta.height);
+ ajustarSol(box);
  const direccion=state.filtroInt==='millo'?new THREE.Vector3(-7,8,9):new THREE.Vector3(...a.camara.pos).sub(new THREE.Vector3(...a.camara.obj));
  const [pos,obj]=encuadrar(box,direccion,1.15);fly(pos,obj,900);
 }
@@ -1352,7 +1380,7 @@ function setArea(id,volar=true){
  state.area=id;if(id!=='torre')state.seccion=null;
  if(id==='torre')cargarTorre(areaGroups.torre);
  const seleccion=AREA(id),grupo=areaGroups[id];if(seleccion?.modelo&&grupo&&!grupo.children.length)cargarModeloArea(seleccion,grupo);
- if($('#area'))$('#area').value=id==='planta'?'':id;
+ if($('#area'))$('#area').value=id==='integrado'&&state.filtroInt?'sector:'+state.filtroInt:id;
  applyArea();renderList();
  if(volar&&state.view==='plant')flyArea(id);
 }
