@@ -323,7 +323,7 @@ function coincideBusqueda(p,q){
  return texto.includes(q);
 }
 function renderList(){const q=normalize($('#search').value),area=state.area,tipo=$('#tipo').value,marca=$('#marca').value;const selectedArea=area,admin=esAdmin();const list=state.pumps.filter(p=>(admin||pumpVisibility.stateOf(claveTag(p.tag))!=='quitada')&&(state.area!=='integrado'||!state.filtroInt||(integrado?.asignacion?(pumpObjectsInt[p.tag]?.userData.sectorInt===state.filtroInt):areaOf(p)===state.filtroInt))&&(!selectedArea||areaOf(p)===selectedArea||selectedArea==='integrado')&&(!tipo||tipoDe(p).includes(tipo))&&(!marca||p.marca===marca)&&coincideBusqueda(p,q));$('#pump-list').innerHTML=list.map(p=>`<button class="pump-row ${state.pump?.tag===p.tag?'active':''}" data-tag="${esc(p.tag)}"><i>↗</i><strong>${esc(p.tag)}</strong><small>${esc(pumpNames.nameOf(claveTag(p.tag))||integrado?.asignacion?.excel[p.tag]?.nombre||p.nombre||p.servicio)} · ${esc(areaName(areaEnMapa(p)))}${pumpVisibility.stateOf(claveTag(p.tag))?' · '+pumpVisibility.stateOf(claveTag(p.tag)):''}</small></button>`).join('')||`<p class="muted">${area&&AREA(area)?.modelo?'No hay bombas registradas en esta área.':'No hay coincidencias.'}</p>`;const pendientes=(state.area==='integrado'?integrado?.references||[]:[]).filter(p=>!p.fichaTag&&(admin||pumpVisibility.stateOf(clavePendiente(p))!=='quitada')&&(!state.filtroInt||sectorDe(p.sector)===state.filtroInt)&&(!tipo&&!marca)&&normalize(`${p.tagAsignado||''} ${p.nombre} ${SECTORES_INT.find(x=>x.id===sectorDe(p.sector))?.nombre||''}`).includes(q));
- if(pendientes.length){if(!list.length)$('#pump-list').innerHTML='';$('#pump-list').insertAdjacentHTML('beforeend',pendientes.map(p=>`<button class="pump-row ${state.pump?.pending===p?'active':''}" data-pending="${integrado.references.indexOf(p)}"><i>↗</i><strong>${esc(p.tagAsignado||pumpNames.nameOf(clavePendiente(p))||'Bomba '+p.numero)}</strong><small>${esc(SECTORES_INT.find(x=>x.id===sectorDe(p.sector))?.nombre)}${p.tagAsignado?' · '+(integrado.asignacion?.excel[p.tagAsignado]?.nombre||''):' · sin TAG'}${pumpVisibility.stateOf(clavePendiente(p))?' · '+pumpVisibility.stateOf(clavePendiente(p)):''}</small></button>`).join(''));$('#pump-list').querySelectorAll('[data-pending]').forEach(b=>b.onclick=()=>selectPendingPump(integrado.references[Number(b.dataset.pending)]));}
+ if(pendientes.length){if(!list.length)$('#pump-list').innerHTML='';$('#pump-list').insertAdjacentHTML('beforeend',pendientes.map(p=>`<button class="pump-row ${state.pump?.pending===p?'active':''}" data-pending="${integrado.references.indexOf(p)}"><i>↗</i><strong>${esc(p.tagAsignado||pumpNames.nameOf(clavePendiente(p))||'Bomba '+p.numero)}</strong><small>${esc(SECTORES_INT.find(x=>x.id===sectorDe(p.sector))?.nombre)}${p.tagAsignado?' · '+((p.agregada?esc(p.nombre):integrado.asignacion?.excel[p.tagAsignado]?.nombre)||''):' · sin TAG'}${pumpVisibility.stateOf(clavePendiente(p))?' · '+pumpVisibility.stateOf(clavePendiente(p)):''}</small></button>`).join(''));$('#pump-list').querySelectorAll('[data-pending]').forEach(b=>b.onclick=()=>selectPendingPump(integrado.references[Number(b.dataset.pending)]));}
  $('#count').textContent=`${list.length+pendientes.length} de ${state.pumps.length+(state.area==='integrado'?(integrado?.references.length||0):0)}`;$('#count').title=state.pumps.length+' equipos con TAG'+(state.area==='integrado'?' + '+(integrado?.references.length||0)+' referencias 3D sin TAG':'');$('#count-breakdown').textContent=list.length+' con TAG + '+pendientes.length+' referencias sin TAG en esta vista';$('#clear-filters').hidden=!(q||tipo||marca||state.filtroInt||state.area!=='integrado');$('#pump-list').querySelectorAll('button[data-tag]').forEach(b=>b.onclick=()=>selectPump(b.dataset.tag));document.dispatchEvent(new CustomEvent('vocatus:lista'));}
 function updateListSelection(){
  const active=state.pump;
@@ -1105,8 +1105,8 @@ function selectPendingPump(reference){
  }).catch(()=>{});
  state.part=null;state.tab='ficha';
  document.dispatchEvent(new CustomEvent('vocatus:referencia',{detail:reference}));
- $('#selected-tag').textContent='Sin TAG';$('#selected-name').textContent=reference.nombre;
- $('#source-status').textContent=reference.excel?'DATOS DEL EXCEL · GEOMETRÍA DE REFERENCIA':'IDENTIFICACIÓN PENDIENTE · GEOMETRÍA DE REFERENCIA';
+ $('#selected-tag').textContent=tag||'Sin TAG';$('#selected-name').textContent=reference.nombre;
+ $('#source-status').textContent=reference.agregada?'ALTA EN EL PLANO · GEOMETRÍA DE REFERENCIA':reference.excel?'DATOS DEL EXCEL · GEOMETRÍA DE REFERENCIA':'IDENTIFICACIÓN PENDIENTE · GEOMETRÍA DE REFERENCIA';
  $('#breadcrumb').textContent='PLANTA / '+(SECTORES_INT.find(x=>x.id===sectorDe(reference.sector))?.nombre||reference.sector);
  $('#back').hidden=false;
  const show=async()=>{
@@ -1167,6 +1167,7 @@ function montarIntegrado(g,escena,placed,datos){
  if(escena.userData.fbxAgua){
   integrado.info=escena.userData.fbxAgua;
   aplicarFiltroInt();applyArea();renderList();
+  document.dispatchEvent(new Event('vocatus:plano-listo'));
   return;
  }
  datos.then(([info,gruposBase,gruposCampo,asignacionData,detalles])=>{
@@ -1292,25 +1293,59 @@ function montarIntegrado(g,escena,placed,datos){
    const hit=new THREE.Mesh(new THREE.BoxGeometry(size[0],size[1],size[2]),new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}));
    hit.position.set(...s.min.map((v,i)=>(v+s.max[i])/2));if(fichaTag){hit.userData.tag=fichaTag;hit.userData.sectorInt=sectorDe(s.sector);pumpObjectsInt[fichaTag]=hit;}else hit.userData.pending=s;hit.userData.sector=s.sector;hit.userData.hitProxy=true;g.add(hit);pickables.push(hit);s.hit=hit;
   }
-  if(gruposCampo.length)new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('/modelos/bombas-campo.glb').then(({scene:campo})=>{
+  integrado.campoPendiente=gruposCampo.length>0;
+  if(integrado.campoPendiente)new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('/modelos/bombas-campo.glb').then(({scene:campo})=>{
    if(g.parent!==plant)return;if(alineado)campo.position.set(...alineado.d);
-   campo.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});for(const mv of integrado.mover||[])campo.traverse(o=>{if(o.isMesh&&o.userData.bomba===mv.nombre){o.position.x+=mv.dx;o.position.z+=mv.dz;}});g.add(campo);integrado.campo=campo;aplicarVisibilidadBombas();document.dispatchEvent(new Event('vocatus:campo-listo'));
-  }).catch(err=>console.warn('Sin geometría de bombas nuevas',err));
+   campo.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});for(const mv of integrado.mover||[])campo.traverse(o=>{if(o.isMesh&&o.userData.bomba===mv.nombre){o.position.x+=mv.dx;o.position.z+=mv.dz;}});g.add(campo);integrado.campo=campo;aplicarVisibilidadBombas();
+  }).catch(err=>console.warn('Sin geometría de bombas nuevas',err)).finally(()=>{
+   if(integrado?.g!==g)return;
+   integrado.campoPendiente=false;document.dispatchEvent(new Event('vocatus:campo-listo'));
+  });
   realzarBombas(g);
   ligarFotosAPosicion(lugaresFoto);
   pumpVisibility.sync().catch(()=>{});aplicarVisibilidadBombas();
   document.dispatchEvent(new Event('vocatus:referencias'));aplicarFiltroInt();renderList();if(state.area==='integrado'&&state.view==='plant'&&detailFlightTicket!==state.loading)flyIntegrado();
+  document.dispatchEvent(new Event('vocatus:plano-listo'));
  }).catch(err=>console.warn('Sin datos del modelo integrado',err));
 }
 function montarPaleta(){
  if(paletaBombas||!$('#viewport')||!$('#pump-list'))return;
  paletaBombas=crearPaleta({contenedor:$('#viewport'),lista:$('#pump-list'),
-  alSenalar:({tag,pendiente})=>{if(tag){marcarPendiente(null);resaltarBomba(tag);}else{resaltarBomba(null);const hit=integrado?.references?.[Number(pendiente)]?.hit;if(hit)marcarPendiente(hit);}},
+  alSenalar:({tag,pendiente})=>{if(tag){marcarPendiente(null);resaltarBomba(tag);}else{resaltarBomba(null);const hit=integrado?.references?.[Number(pendiente)]?.hit;if(hit?.isMesh)marcarPendiente(hit);}},
   alDejar:()=>{resaltarBomba(null);marcarPendiente(null);}});
  const raiz=$('#paleta-bombas');if(!raiz)return;
  const b=document.createElement('button');b.type='button';b.className='paleta-boton paleta-nombres';
  const pintar=()=>{b.textContent=etiquetasFlotantes.activas?'Ocultar nombres':'Ver nombres';b.setAttribute('aria-pressed',String(etiquetasFlotantes.activas));};
  b.onclick=()=>{etiquetasFlotantes.cambiar(!etiquetasFlotantes.activas);pintar();};pintar();raiz.prepend(b);
+}
+function montarBombaAgregada(pos){
+ if(!integrado?.info)return null;
+ const sector=SECTORES_INT.find(s=>s.id===pos.sector);
+ if(!sector)return null;
+ const tag=pos.key.slice('alta:'.length);
+ if(inventarioExcel[tag]||state.pumps.some(p=>p.tag===tag)||integrado.references.some(s=>!s.agregada&&s.tagAsignado===tag))return null;
+ const anterior=integrado.references.find(s=>s.clave===pos.key);
+ if(anterior)return anterior;
+ const {g}=integrado;
+ g.updateWorldMatrix(true,false);
+ const hit=compactar(THREE,exterior(THREE,1.2,'lf'));
+ hit.position.copy(g.worldToLocal(new THREE.Vector3(pos.x,pos.y,pos.z)));
+ g.add(hit);
+ const center=hit.getWorldPosition(new THREE.Vector3()).toArray();
+ const ref={clave:pos.key,tagAsignado:tag,nombre:pos.nombre,sector:sector.sectores[0],standalone:true,agregada:true,hit,
+  min:[...center],max:[...center],labelBase:tag};
+ hit.userData.pending=ref;hit.userData.sector=ref.sector;
+ hit.traverse(o=>{if(o.isMesh)o.userData.pending=ref;});
+ const anchor=new THREE.Object3D();anchor.position.y=2;hit.add(anchor);ref.anclaEtiqueta=anchor;
+ marker(anchor,tag,'pump',tag);
+ const m=markers.at(-1);
+ Object.assign(m,{area:'integrado',sectorInt:sector.id,ref});
+ ref.labelEl=m.el; m.el.title=pos.nombre; m.el.onclick=()=>selectPendingPump(ref);
+ integrado.references.push(ref);pickables.push(hit);
+ hit.visible=visibleCon(ref.sector,state.filtroInt)&&!pumpVisibility.stateOf(ref.clave);
+ renderList();
+ if(!state.pump&&location.hash.toUpperCase()==='#'+tag)selectPendingPump(ref);
+ return ref;
 }
 function aplicarVisibilidadBombas(){
  if(!integrado?.g)return;
@@ -1337,7 +1372,10 @@ function aplicarFiltroInt(){
  integrado.g.traverse(o=>{if(o.userData.sector)o.visible=visibleCon(o.userData.sector,f);});
  for(const [tag,b] of Object.entries(pumpObjectsInt))b.visible=(!f||b.userData.sectorInt===f)&&!pumpVisibility.stateOf(claveTag(tag));
  integrado.g.traverse(o=>{if(o.userData.quitada)o.visible=false;});
- integrado.g.traverse(o=>{if(o.userData.hitProxy&&o.userData.pending&&pumpVisibility.stateOf(clavePendiente(o.userData.pending)))o.visible=false;});
+ integrado.g.traverse(o=>{
+  const ref=o.userData.pending;
+  if(ref&&(o.userData.hitProxy||ref.agregada&&ref.hit===o)&&pumpVisibility.stateOf(clavePendiente(ref)))o.visible=false;
+ });
  if(f==='torre'&&state.primeraPlanta&&integrado.info?.torre){
   const rango=rangoSeccion(state.nivelTorre||'n1'),aMundo=y=>integrado.g.localToWorld(new THREE.Vector3(0,integrado.info.torre.y+y,0)).y;
   primeraPlanta.apply(integrado.g,aMundo(rango[1]),SECTORES_INT.find(s=>s.id==='torre').sectores,aMundo(rango[0]));
@@ -1549,7 +1587,12 @@ function renderEditingAccess(){
 // Puente para la app de teléfono (telefono-app.js). Solo expone acciones que el visor ya hace.
 window.vocatus={
  // Para «Mover bombas» (mover-bombas.js, solo administrador): acceso a la escena sin cambiar cómo se arma.
- get mover3D(){return integrado?.g?{THREE,g:integrado.g,escena:integrado.escena,campo:integrado.campo||null,refs:integrado.references,cuerpos:pumpObjectsInt,camera,controls,renderer,pickables,raycaster}:null;},
+ get mover3D(){return integrado?.g?{THREE,g:integrado.g,escena:integrado.escena,campo:integrado.campo||null,campoPendiente:integrado.campoPendiente,refs:integrado.references,cuerpos:pumpObjectsInt,camera,controls,renderer,pickables,raycaster}:null;},
+ get planoEditable(){
+  const seccion=document.body.dataset.telSeccion;
+  return (!seccion||seccion==='areas')&&!!integrado?.info&&state.area==='integrado'&&state.view==='plant'&&!state.pump;
+ },
+ agregarAlPlano:montarBombaAgregada,
  get references(){return [...(integrado?.references||[]).filter(r=>!r.fichaTag),...extraReferences];},
  get historyReferences(){return [...this.references,...referenciasDeInventario()];},
  get reportEquipment(){

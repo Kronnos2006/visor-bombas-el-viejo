@@ -106,11 +106,22 @@ body.claro .estadisticas{--est-barra:#a0660a}
 .orden-card.orden-abierta{border-style:dashed;border-color:var(--accent)}
 .orden-acciones .orden-aceptar{background:var(--accent);color:var(--sobre-accent,#120f0b);border-color:var(--accent);font-weight:700}
 /* ---------- Mover bombas (administrador) ---------- */
-.mover-activar{width:100%;margin-bottom:8px}
+.mover-activar{align-self:flex-start;margin:6px 12px;min-height:44px;padding:6px 14px}
 .mover-activar[aria-pressed="true"]{background:var(--accent);color:var(--sobre-accent,#120f0b);border-color:var(--accent);font-weight:700}
 body.moviendo-bombas #viewport canvas{cursor:grab}
-.mover-barra{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:9998;display:flex;align-items:center;gap:6px;padding:6px 8px 6px 14px;border-radius:999px;border:1px solid var(--accent);background:color-mix(in srgb,var(--superficie-solida,#1a1610) 94%,transparent);color:var(--tinta);font-size:14px;font-weight:600;box-shadow:0 6px 18px #0006;max-width:calc(100vw - 16px);overflow-x:auto;white-space:nowrap}
-.mover-barra .mini-boton{padding:6px 10px;border-radius:999px}
+body.moviendo-bombas.ubicando-bomba #viewport canvas{cursor:crosshair}
+body.moviendo-bombas #labels .label{pointer-events:none}
+.mover-barra{position:fixed;inset:auto 12px 20px;z-index:9998;display:grid;gap:8px;max-width:660px;margin:auto;padding:12px;border-radius:12px;border:1px solid var(--accent);background:var(--superficie-solida,#1a1610);color:var(--tinta);box-shadow:0 6px 18px #0006}
+.mover-barra[hidden]{display:none}
+body.app-tel[data-tel-seccion]:not([data-tel-seccion="areas"]) .mover-barra{display:none}
+.mover-cabeza{display:grid;gap:2px}
+.mover-barra #mover-nombre{font-size:.9rem}
+.mover-acciones{display:flex;flex-wrap:wrap;gap:6px}
+.mover-acciones button{min-height:44px;padding:6px 10px}
 .mover-barra .mover-guardar:not(:disabled){background:var(--accent);color:var(--sobre-accent,#120f0b);border-color:var(--accent)}
-.mover-barra #mover-nombre{max-width:34vw;overflow:hidden;text-overflow:ellipsis}
 body.app-movil .mover-barra{bottom:calc(var(--barra,64px) + 10px + env(safe-area-inset-bottom,0px));font-size:13px}
+#mover-alta{width:min(calc(100% - 24px),440px);max-height:calc(100% - 24px);padding:18px;border:1px solid var(--accent);border-radius:12px;background:var(--superficie-solida,#1a1610);color:var(--tinta)}
+#mover-alta::backdrop{background:#0009}
+#mover-alta form,#mover-alta label{display:grid;gap:8px}
+#mover-alta form{gap:14px}
+#mover-alta input,#mover-alta select{width:100%;min-height:44px}

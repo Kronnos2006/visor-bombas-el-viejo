@@ -170,7 +170,7 @@ function iniciar() {
   const cuenta = $('#tel-cuenta'); if (!cuenta) return;
   const nombreArea = area === 'planta' ? 'toda la planta' : (V()?.areaNombre(area) || area);
   const filtrando = q || fluido || marca;
-  const sinTag=(V()?.references||[]).filter(r=>area==='planta'||(r.standalone?'torre':sectorDe(r.sector))===area).length;
+  const sinTag=(V()?.references||[]).filter(r=>area==='planta'||(r.standalone&&!r.agregada?'torre':sectorDe(r.sector))===area).length;
   cuenta.textContent = !enArea.length ? `${nombreArea}: todavía no hay bombas con TAG y ficha. Las que se ven en el 3D están pendientes de identificar.`
    : !lista.length ? 'Ninguna bomba coincide con los filtros.'
    : `${lista.length} ${lista.length === 1 ? 'bomba' : 'bombas'}${filtrando ? ` de ${enArea.length}` : ''} en ${nombreArea}.`;
@@ -182,7 +182,7 @@ function iniciar() {
   const caja = $('#tel-resultados'); if (!caja) return;
   if (!q) { caja.hidden = true; caja.replaceChildren(); return; }
   const limpio = t => String(t || '').toUpperCase().replace(/[\s-]/g, '');
-  const refs = (V()?.references || []).filter(r => (area === 'planta' || (r.standalone ? 'torre' : sectorDe(r.sector)) === area)
+  const refs = (V()?.references || []).filter(r => (area === 'planta' || (r.standalone && !r.agregada ? 'torre' : sectorDe(r.sector)) === area)
    && limpio((r.tagAsignado || '') + (r.excel?.nombre || '') + (r.nombre || '') + (r.excel?.bomba || '')).includes(q));
   const items = [...lista.map(p => ({tag: p.tag, nombre: p.nombre || p.ubicacion || '', abrir: () => abrirFicha(p.tag, 'ficha')})),
    ...refs.map(r => ({tag: r.tagAsignado || 'Sin TAG', nombre: r.excel?.nombre || r.nombre || '', abrir: () => abrirFicha('', 'ficha', r)}))]
